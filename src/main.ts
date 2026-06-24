@@ -33,16 +33,13 @@ async function main() {
   // stand height, and the current reference joints.
   const jp0 = new Float32Array(db.m.n_joints);
   matcher.currentJointPos(jp0);
-  const h = matcher.rootYaw * 0.5;
-  sim.setInitialPose(
-    Float32Array.from([matcher.rootPos[0], matcher.rootPos[1], 0.85]),
-    Float32Array.from([Math.cos(h), 0, 0, Math.sin(h)]), // wxyz yaw-only
-    jp0);
+  const rp = matcher.currentRootPose();
+  sim.setInitialPose(rp.pos, rp.quat, jp0);
 
   attachKeyboard(matcher);
   set("ready — WASD / J / C");
 
-  let acc = 0, last = performance.now() / 1000;
+  let acc = 0, last = performance.now() / 1000, dbg = 0;
   const proprio: Proprio = {
     gyro: new Float32Array(3), qpos: new Float32Array(db.m.n_joints),
     qvel: new Float32Array(db.m.n_joints), anchorQuat: new Float32Array(4),
@@ -62,6 +59,19 @@ async function main() {
       sim.setCtrl(targets);
       sim.step(DECIMATION);
       acc -= CONTROL_DT;
+
+      // --- diagnostics (first few control steps) ---
+      if (dbg < 3) {
+        const stat = (a: ArrayLike<number>) => {
+          let mn = Infinity, mx = -Infinity, nan = false;
+          for (let i = 0; i < a.length; i++) { const v = a[i]; if (!Number.isFinite(v)) nan = true; mn = Math.min(mn, v); mx = Math.max(mx, v); }
+          return `[${mn.toFixed(3)},${mx.toFixed(3)}]${nan ? " NaN!" : ""}`;
+        };
+        console.log(`step ${dbg}: obs${stat(o)} gyro${stat(proprio.gyro)} qpos${stat(proprio.qpos)} ` +
+          `qvel${stat(proprio.qvel)} quat[${[...proprio.anchorQuat].map((v) => v.toFixed(2))}] ` +
+          `raw${stat(raw)} targets${stat(targets)} rootz=${sim.state().rootPos[2].toFixed(3)}`);
+        dbg++;
+      }
     }
     viewer.sync();
     viewer.render();

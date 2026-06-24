@@ -240,4 +240,15 @@ export class Matcher {
     const NJ = this.NJ, jp = this.db.joint_pos, b = this.animFrame * NJ;
     for (let d = 0; d < NJ; d++) out[d] = jp[b + d] + this.offDof[d];
   }
+
+  // Aligned root pose for robot init / markers (z from the frame, yaw-only quat) -- mirrors
+  // the Python keyboard reference's current_root_pose.
+  currentRootPose(): { pos: Float32Array; quat: Float32Array } {
+    const z = this.db.rootZ[this.animFrame];
+    const h = this.rootYaw * 0.5;
+    return {
+      pos: Float32Array.from([this.rootPos[0], this.rootPos[1], z]),
+      quat: Float32Array.from([Math.cos(h), 0, 0, Math.sin(h)]), // wxyz
+    };
+  }
 }

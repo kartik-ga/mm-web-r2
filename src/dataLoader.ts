@@ -21,6 +21,7 @@ export async function loadMotionDb(base = "."): Promise<MotionDb> {
   const simVel = view("simVel");
   const simTheta = view("simTheta");
   const yawRate = view("yawRate");
+  const rootZ = view("rootZ");
   const body_pos_w = m.arrays["body_pos_w"] ? view("body_pos_w") : undefined;
 
   // Derive the search matrix X[search_frames] (M,27) and squared norms.
@@ -40,6 +41,6 @@ export async function loadMotionDb(base = "."): Promise<MotionDb> {
     searchSq[i] = s;
   }
 
-  return { m, X, joint_pos, joint_vel, simPos, simVel, simTheta, yawRate,
+  return { m, X, joint_pos, joint_vel, simPos, simVel, simTheta, yawRate, rootZ,
            body_pos_w, searchX, searchSq };
 }

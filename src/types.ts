@@ -49,6 +49,7 @@ export interface MotionDb {
   simVel: Float32Array;     // (T*3)
   simTheta: Float32Array;   // (T,)
   yawRate: Float32Array;    // (T,)
+  rootZ: Float32Array;      // (T,) anchor world height (for robot init)
   body_pos_w?: Float32Array; // (T*7*3) if exported --with_markers
   // derived at load:
   searchX: Float32Array;    // (M*27) = X[search_frames]
