@@ -80,6 +80,16 @@ export async function createSim(modelBase: string, opts: SimOpts): Promise<Sim> 
   if ([...jid, ...aid, gyroSid, anchorBid].some((i) => i < 0))
     throw new Error("sim.ts: a joint/actuator/sensor/body name was not found in the model");
 
+  // One-time dynamics dump to compare against desktop MuJoCo (armature/damping/friction/opt).
+  const pick = (arr: any, idx: number[]) => idx.map((a) => Math.round(arr[a] * 1e4) / 1e4);
+  console.log("[sim] dof_armature(12):", pick(model.dof_armature, dadr));
+  console.log("[sim] dof_damping(12):", pick(model.dof_damping, dadr));
+  console.log("[sim] dof_frictionloss(12):", pick(model.dof_frictionloss, dadr));
+  console.log("[sim] opt: impratio", model.opt.impratio, "tol", model.opt.tolerance,
+    "cone", model.opt.cone, "jacobian", model.opt.jacobian, "solver", model.opt.solver);
+  console.log("[sim] act0 gainprm", model.actuator_gainprm[0], "biasprm",
+    model.actuator_biasprm[1], model.actuator_biasprm[2], "| body_mass nbody", model.nbody);
+
   mujoco.mj_forward(model, data);
 
   return {
