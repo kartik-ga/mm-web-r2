@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Atom R2 — Keyboard Motion Matching (policy + physics)</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0b0d10; color: #e6e6e6;
+        font: 13px/1.4 ui-monospace, monospace; overflow: hidden; }
+      #app { position: fixed; inset: 0; }
+      #hud { position: fixed; top: 10px; left: 12px; white-space: pre; pointer-events: none;
+        text-shadow: 0 1px 2px #000; }
+      #help { position: fixed; bottom: 10px; left: 12px; opacity: 0.8; }
+      #status { position: fixed; top: 10px; right: 12px; text-align: right; opacity: 0.9; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="hud"></div>
+    <div id="status">loading…</div>
+    <div id="help">W/S speed ±0.5 · A/D turn · J jump · C squat · Space stop · drag orbit · scroll zoom</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

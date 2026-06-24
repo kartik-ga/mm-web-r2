@@ -1,0 +1,208 @@
+<mujoco model="atom_r2dot0">
+    <option timestep="0.002"/>
+    <compiler angle="radian" meshdir="meshes_r2dot0" autolimits="true" />
+    <default>
+        <default class="robot">
+            <default class="x12_320_flexion">
+                <joint armature="0.516" frictionloss="3.8" />
+                <position kp="90" kv="3.0" forcelimited="true" forcerange="-320 320"></position>
+            </default>
+
+            <default class="x12_320_abduction">
+                <joint armature="0.516" frictionloss="3.8" />
+                <position kp="90" kv="3.0" forcelimited="true" forcerange="-320 320"></position>
+            </default>
+            
+            <default class="x8_120_rotation">
+                <joint armature="0.0873" frictionloss="3.21" />
+                <position kp="90" kv="3.0" forcelimited="true" forcerange="-120 120"></position>
+            </default>
+
+            <default class="x8_120_knee">
+                <joint armature="0.0873" frictionloss="3.21" />
+                <position kp="90" kv="3.0" forcelimited="true" forcerange="-120 120"></position>
+            </default>
+
+            <default class="x6_60_roll">
+                <joint armature="0.0264" frictionloss="1.60" />
+                <position kp="100" kv="3.0" forcelimited="true" forcerange="-60 60"></position>
+            </default>
+
+            <default class="x6_60_pitch">
+                <joint armature="0.0264" frictionloss="1.60" />
+                <position kp="100" kv="3.0" forcelimited="true" forcerange="-60 60"></position>
+            </default>
+
+            <default class="visual">
+                <geom material="metal" contype="0" conaffinity="0" group="2" type="mesh" density="0.0" />
+            </default>
+            <default class="collision">
+                <geom material="collision_material" condim="3" contype="0" conaffinity="1" priority="1" group="3" solref="0.005 1" solimp="0.99 0.999 1e-05" friction="1 0.01 0.01" />
+            </default>
+            <default class="site">
+                <site group="5" rgba="1 0 0 1" />
+            </default>
+        </default>
+    </default>
+    <worldbody>
+        <body name="robot_base_link" pos="0 0 1" quat="1 0 0 0" childclass="robot">
+            <freejoint name="floating_base" />
+            <body name="base_link">
+              <camera name="pelvis_cam" pos="1.734 -1.135 .15" xyaxes="0.552 0.834 -0.000 -0.170 0.112 0.979" mode="trackcom"/>
+              <site name="base_link_site" pos="0 0 0" quat="1 0 0 0" />
+              <site name="imu" type="sphere" size="0.01" euler="0 0 0" rgba="1 0 0 1"/>
+              <inertial pos="0.007455 -0.000058 0.130696" mass="15.155572" fullinertia="0.266000 0.221000 0.093100 -0.000134 -0.009750 0.000081"/>
+              <!-- <inertial pos="0.007928 -0.000520 0.115304" mass="15.171281" fullinertia="0.238100 0.193000 0.093510 0.000298 -0.009327 0.000521"/> -->
+              <geom name="base_link_visual" pos="0 0 0" quat="1.0 0.0 0.0 0.0" material="metal" type="mesh" mesh="base_link.stl" class="visual" />
+              <geom name="base_link_collision" pos="0 0 0" quat="1.0 0.0 0.0 0.0" type="mesh" mesh="base_link.stl" class="collision" />
+              <body name="extra_mass" pos="0.0 0.0 0.115" >
+                  <inertial pos="0 0 0" mass="0.01" diaginertia="1e-5 1e-5 1e-5" />
+                  <geom type="sphere" size="0.02" rgba="0 1 0 0.5" />
+              </body>
+              <body name="fa_coupler_l" pos="0.0 0.0855 0.0" quat="1.0 0.0 0.0 0.0">
+                  <joint name="flexion_l" type="hinge" ref="0.0" class="x12_320_flexion" axis="-0.0 -1.0 -0.0" limited="true" range="-3.14 3.14" />
+                  <site name="flexion_l_site" pos="0 0 0" quat="1 0 0 0" />
+                  <inertial pos="-0.010290 0.065178 0.000395" mass="2.827281" fullinertia="0.006829 0.004776 0.005104 0.000151 -0.000007 -0.000025" />
+                  <geom name="fa_coupler_l_visual" pos="0.0 -0.0855 -0.0" quat="1.0 0.0 0.0 0.0" material="metal" type="mesh" mesh="fa_coupler_l.stl" class="visual" />
+                  <geom name="fa_coupler_l_collision" pos="0.0 -0.0855 -0.0" quat="1.0 0.0 0.0 0.0" type="mesh" mesh="fa_coupler_l.stl" class="collision" />
+                  <body name="ar_coupler_l" pos="0.021 0.071 0.0" quat="1.0 0.0 0.0 0.0">
+                      <joint name="abduction_l" type="hinge" ref="0.0" class="x12_320_abduction" axis="-1.0 -0.0 -0.0" limited="true" range="-3.14 0.32" />
+                      <site name="abduction_l_site" pos="0 0 0" quat="1 0 0 0" />
+                      <inertial pos="0.013787 -0.000004 -0.043702" mass="0.514141" fullinertia="0.001381 0.001120 0.000511 0.000000 0.000063 0.000000" />
+                      <geom name="ar_coupler_l_visual" pos="-0.021 -0.1565 -0.0" quat="1.0 0.0 0.0 0.0" material="metal" type="mesh" mesh="ar_coupler_l.stl" class="visual" />
+                      <geom name="ar_coupler_l_collision" pos="-0.021 -0.1565 -0.0" quat="1.0 0.0 0.0 0.0" type="mesh" mesh="ar_coupler_l.stl" class="collision" />
+                      <body name="thigh_l" pos="0.0 0.0 -0.0997" quat="1.0 0.0 0.0 0.0">
+                          <joint name="rotation_l" type="hinge" ref="0.0" class="x8_120_rotation" axis="-0.0 -0.0 1.0" limited="true" range="-3.14 3.14" />
+                          <site name="rotation_l_site" pos="0 0 0" quat="1 0 0 0" />
+                          <inertial pos="0.007012 0.001134 -0.159593" mass="4.520725" fullinertia="0.070710 0.072160 0.006380 0.000051 -0.000291 0.000945" />
+                          <geom name="thigh_l_visual" pos="-0.021 -0.1565 0.0997" quat="1.0 0.0 0.0 0.0" material="metal" type="mesh" mesh="thigh_l.stl" class="visual" />
+                          <geom name="thigh_l_collision" pos="-0.021 -0.1565 0.0997" quat="1.0 0.0 0.0 0.0" type="mesh" mesh="thigh_l.stl" class="collision" />
+                          <body name="knee_l" pos="0.0 0.0355 -0.3003" quat="1.0 0.0 0.0 0.0">
+                              <joint name="knee_l" type="hinge" ref="0.0" class="x8_120_knee" axis="-0.0 1.0 0.0" limited="true" range="-0.174 2.82" />
+                              <site name="knee_l_site" pos="0 0 0" quat="1 0 0 0" />
+                              <inertial pos="0.002263 -0.028063 -0.184660" mass="3.858038" fullinertia="0.039530 0.039640 0.004021 -0.000011 -0.000471 -0.002870" />
+                              <geom name="knee_l_visual" pos="-0.021 -0.192 0.4" quat="1.0 0.0 0.0 0.0" material="metal" type="mesh" mesh="knee_l.stl" class="visual" />
+                              <geom name="knee_l_collision" pos="-0.021 -0.192 0.4" quat="1.0 0.0 0.0 0.0" type="mesh" mesh="knee_l.stl" class="collision" />
+                              <body name="axis_coupler_l" pos="-0.01325 -0.033 -0.395" quat="1.0 0.0 0.0 0.0">
+                                  <joint name="ankle_roll_l" type="hinge" ref="0.0" class="x6_60_roll" axis="-1.0 0.0 -0.0" limited="true" range="-0.296 0.23" />
+                                  <site name="ankle_roll_l_site" pos="0 0 0" quat="1 0 0 0" />
+                                  <inertial pos="0.013250 -0.002834 -0.000300" mass="0.249809" fullinertia="0.000087 0.000030 0.000093 -0.000000 0.000000 0.000000" />
+                                  <geom name="axis_coupler_l_visual" pos="-0.00775 -0.159 0.795" quat="1.0 0.0 0.0 0.0" material="metal" type="mesh" mesh="axis_coupler_l.stl" class="visual" />
+                                  <geom name="axis_coupler_l_collision" pos="-0.00775 -0.159 0.795" quat="1.0 0.0 0.0 0.0" type="mesh" mesh="axis_coupler_l.stl" class="collision" />
+                                  <body name="foot_l" pos="0.01325 0.025 0.0" quat="1.0 0.0 0.0 0.0">
+                                      <joint name="ankle_pitch_l" type="hinge" ref="0.0" class="x6_60_pitch" axis="-0.0 1.0 0.0" limited="true" range="-0.52 0.52" />
+                                      <site name="ankle_pitch_l_site" pos="0 0 0" quat="1 0 0 0" />
+                                      <inertial pos="0.000797 -0.029649 -0.027169" mass="0.624244" fullinertia="0.000864 0.002201 0.002507 -0.000002 0.000008 0.000048" />
+                                      <geom name="l_f_l" type="sphere" size="0.01" pos="0.125 -0.005 -0.036" rgba="1 1 1 1" class="collision"/>
+                                      <geom name="l_f_m" type="sphere" size="0.01" pos="0.135 -0.035 -0.036" rgba="1 1 1 1" class="collision"/>
+                                      <geom name="l_f_r" type="sphere" size="0.01" pos="0.125 -0.065 -0.036" rgba="1 1 1 1" class="collision"/>
+                                      <geom name="l_b_l" type="sphere" size="0.01" pos="-0.125 -0.005 -0.036" rgba="1 1 1 1" class="collision"/>
+                                      <geom name="l_b_m" type="sphere" size="0.01" pos="-0.135 -0.035 -0.036" rgba="1 1 1 1" class="collision"/>
+                                      <geom name="l_b_r" type="sphere" size="0.01" pos="-0.125 -0.065 -0.036" rgba="1 1 1 1" class="collision"/>
+                                      <geom name="foot_l_visual" pos="-0.021 -0.184 0.795" quat="1.0 0.0 0.0 0.0" material="metal" type="mesh" mesh="foot_l.stl" class="visual" />
+                                      <site name="left_foot_site" pos="0 -0.0275 -0.045" type="sphere" size="0.005" rgba="0 1 0 1" />
+                                  </body>
+                              </body>
+                          </body>
+                      </body>
+                  </body>
+              </body>
+              <body name="fa_coupler_r" pos="0.0 -0.0855 0.0" quat="1.0 0.0 0.0 0.0">
+                  <joint name="flexion_r" type="hinge" ref="0.0" class="x12_320_flexion" axis="-0.0 -1.0 0.0" limited="true" range="-3.14 3.14" />
+                  <site name="flexion_r_site" pos="0 0 0" quat="1 0 0 0" />
+                  <inertial pos="-0.010290 -0.065178 -0.000395" mass="2.827281" fullinertia="0.006829 0.004776 0.005104 -0.000151 0.000007 -0.000025" />
+                  <geom name="fa_coupler_r_visual" pos="0.0 0.0855 0.0" quat="1.0 0.0 0.0 0.0" material="metal" type="mesh" mesh="fa_coupler_r.stl" class="visual" />
+                  <geom name="fa_coupler_r_collision" pos="0.0 0.0855 0.0" quat="1.0 0.0 0.0 0.0" type="mesh" mesh="fa_coupler_r.stl" class="collision" />
+                  <body name="ar_coupler_r" pos="0.021 -0.071 0.0" quat="1.0 0.0 0.0 0.0">
+                      <joint name="abduction_r" type="hinge" ref="0.0" class="x12_320_abduction" axis="1.0 0.0 0.0" limited="true" range="-3.14 0.32" />
+                      <site name="abduction_r_site" pos="0 0 0" quat="1 0 0 0" />
+                      <inertial pos="0.013787 -0.000004 -0.043702" mass="0.514141" fullinertia="0.001381 0.001120 0.000511 0.000000 0.000063 0.000000" />
+                      <geom name="ar_coupler_r_visual" pos="-0.021 0.1565 0.0" quat="1.0 0.0 0.0 0.0" material="metal" type="mesh" mesh="ar_coupler_r.stl" class="visual" />
+                      <geom name="ar_coupler_r_collision" pos="-0.021 0.1565 0.0" quat="1.0 0.0 0.0 0.0" type="mesh" mesh="ar_coupler_r.stl" class="collision" />
+                      <body name="thigh_r" pos="0.0 0.0 -0.0997" quat="1.0 0.0 0.0 0.0">
+                          <joint name="rotation_r" type="hinge" ref="0.0" class="x8_120_rotation" axis="0.0 0.0 -1.0" limited="true" range="-3.14 3.14" />
+                          <site name="rotation_r_site" pos="0 0 0" quat="1 0 0 0" />
+                          <inertial pos="0.007061 -0.001137 -0.159567" mass="4.520382" fullinertia="0.070670 0.071950 0.006219 -0.000058 -0.000220 -0.000949" />
+                          <geom name="thigh_r_visual" pos="-0.021 0.1565 0.0997" quat="1.0 0.0 0.0 0.0" material="metal" type="mesh" mesh="thigh_r.stl" class="visual" />
+                          <geom name="thigh_r_collision" pos="-0.021 0.1565 0.0997" quat="1.0 0.0 0.0 0.0" type="mesh" mesh="thigh_r.stl" class="collision" />
+                          <body name="knee_r" pos="0.0 -0.0355 -0.3003" quat="1.0 0.0 0.0 0.0">
+                              <joint name="knee_r" type="hinge" ref="0.0" class="x8_120_knee" axis="0.0 1.0 0.0" limited="true" range="-0.174 2.82" />
+                              <site name="knee_r_site" pos="0 0 0" quat="1 0 0 0" />
+                              <inertial pos="0.002263 0.028063 -0.184660" mass="3.858038" fullinertia="0.039530 0.039640 0.004021 0.000011 -0.000471 0.002870" />
+                              <geom name="knee_r_visual" pos="-0.021 0.192 0.4" quat="1.0 0.0 0.0 0.0" material="metal" type="mesh" mesh="knee_r.stl" class="visual" />
+                              <geom name="knee_r_collision" pos="-0.021 0.192 0.4" quat="1.0 0.0 0.0 0.0" type="mesh" mesh="knee_r.stl" class="collision" />
+                              <body name="axis_coupler_r" pos="0.01325 0.033 -0.395" quat="1.0 0.0 0.0 0.0">
+                                  <joint name="ankle_roll_r" type="hinge" ref="0.0" class="x6_60_roll" axis="1.0 0.0 0.0" limited="true" range="-0.296 0.23" />
+                                  <site name="ankle_roll_r_site" pos="0 0 0" quat="1 0 0 0" />
+                                  <inertial pos="-0.013250 0.002834 -0.000300" mass="0.249809" fullinertia="0.000087 0.000030 0.000093 -0.000000 -0.000000 -0.000000" />
+                                  <geom name="axis_coupler_r_visual" pos="-0.03425 0.159 0.795" quat="1.0 0.0 0.0 0.0" material="metal" type="mesh" mesh="axis_coupler_r.stl" class="visual" />
+                                  <geom name="axis_coupler_r_collision" pos="-0.03425 0.159 0.795" quat="1.0 0.0 0.0 0.0" type="mesh" mesh="axis_coupler_r.stl" class="collision" />
+                                  <body name="foot_r" pos="-0.01325 0.03425 0.0" quat="1.0 0.0 0.0 0.0">
+                                      <joint name="ankle_pitch_r" type="hinge" ref="0.0" class="x6_60_pitch" axis="-0.0 1.0 0.0" limited="true" range="-0.52 0.52" />
+                                      <site name="ankle_pitch_r_site" pos="0 0 0" quat="1 0 0 0" />
+                                      <inertial pos="0.000797 -0.029601 -0.027169" mass="0.624253" fullinertia="0.000864 0.002201 0.002507 0.000002 0.000008 -0.000048" />
+                                      <geom name="r_f_l" type="sphere" size="0.01" pos="0.125 0.005 -0.036" rgba="1 1 1 1" class="collision"/>
+                                      <geom name="r_f_m" type="sphere" size="0.01" pos="0.135 -0.025 -0.036" rgba="1 1 1 1" class="collision"/>
+                                      <geom name="r_f_r" type="sphere" size="0.01" pos="0.125 -0.055 -0.036" rgba="1 1 1 1" class="collision"/>
+                                      <geom name="r_b_l" type="sphere" size="0.01" pos="-0.125 0.005 -0.036" rgba="1 1 1 1" class="collision"/>
+                                      <geom name="r_b_m" type="sphere" size="0.01" pos="-0.135 -0.025 -0.036" rgba="1 1 1 1" class="collision"/>
+                                      <geom name="r_b_r" type="sphere" size="0.01" pos="-0.125 -0.055 -0.036" rgba="1 1 1 1" class="collision"/>
+                                      <geom name="foot_r_visual" pos="-0.021 0.12475 0.795" quat="1.0 0.0 0.0 0.0" material="metal" type="mesh" mesh="foot_r.stl" class="visual" />
+                                      <site name="right_foot_site" pos="0 -0.0275 -0.045" type="sphere" size="0.005" rgba="0 1 0 1" />
+                                  </body>
+                              </body>
+                          </body>
+                      </body>
+                  </body>
+                </body>
+            </body>
+        </body>
+    </worldbody>
+    <!-- Actuators are added procedurally by mjlab from ATOM_R2_ARTICULATION
+         (BuiltinPositionActuatorCfg). The class defaults above (x12_320_*, etc.)
+         remain for joint armature/frictionloss, but the <position> elements are
+         intentionally not declared here to avoid duplicate actuators. -->
+    <actuator>
+    </actuator>
+    <contact>
+    </contact>
+    <sensor>
+        <gyro site="imu" name="gyro" />
+        <accelerometer site="imu" name="accelerometer" />
+        <velocimeter site="imu" name="local_linvel" />
+        <framepos objtype="site" objname="imu" name="torso_pos" />
+        <framezaxis objtype="site" objname="imu" name="gravity_vector" />
+        <framexaxis objtype="site" objname="imu" name="torso_x_axis_vec" />
+        <framexaxis objtype="site" objname="imu" name="torso_y_axis_vec" />
+        <framequat objtype="site" objname="imu" name="orientation" />
+        <framelinvel objtype="site" objname="imu" name="global_linvel" />
+        <framelinvel objtype="site" objname="left_foot_site" name="left_foot_global_linvel" />
+        <framezaxis objtype="site" objname="left_foot_site" name="left_foot_z_axis_vec" />
+        <framexaxis objtype="site" objname="left_foot_site" name="left_foot_x_axis_vec" />
+        <framepos objtype="site" objname="left_foot_site" name="left_foot_pos" />
+        <framelinvel objtype="site" objname="right_foot_site" name="right_foot_global_linvel" />
+        <framezaxis objtype="site" objname="right_foot_site" name="right_foot_z_axis_vec" />
+        <framexaxis objtype="site" objname="right_foot_site" name="right_foot_x_axis_vec" />
+        <framepos objtype="site" objname="right_foot_site" name="right_foot_pos" />
+        <force name="left_foot_force" site="left_foot_site" />
+        <force name="right_foot_force" site="right_foot_site" />
+        <subtreeangmom name="root_angmom" body="base_link" />
+    </sensor>
+    <asset>
+        <material name="metal" rgba="0.3 0.3 0.3 1" />
+        <material name="collision_material" rgba=".2 .6 .2 .3" />
+        <mesh name="base_link.stl" file="base_link.stl" scale="0.001 0.001 0.001" maxhullvert="64" />
+        <mesh name="fa_coupler_r.stl" file="FA_coupler_R2.0_v1_1.stl" scale="0.001 0.001 0.001" maxhullvert="64" />
+        <mesh name="ar_coupler_r.stl" file="AR_coupler_v2_1.stl" scale="0.001 0.001 0.001" maxhullvert="64" />
+        <mesh name="thigh_r.stl" file="thigh_link_v2_1.stl" scale="0.001 0.001 0.001" maxhullvert="64" />
+        <mesh name="knee_r.stl" file="calf_link_v1_1.stl" scale="0.001 0.001 0.001" maxhullvert="64" />
+        <mesh name="axis_coupler_r.stl" file="axis_coupler_R2.0_v1_1.stl" scale="0.001 0.001 0.001" maxhullvert="64" />
+        <mesh name="foot_r.stl" file="feet_v1_1.stl" scale="0.001 0.001 0.001" />
+        <mesh name="fa_coupler_l.stl" file="FA_coupler_R2.0_v1__1__1.stl" scale="0.001 0.001 0.001" maxhullvert="64" />
+        <mesh name="ar_coupler_l.stl" file="AR_coupler_v2__1__1.stl" scale="0.001 0.001 0.001" maxhullvert="64" />
+        <mesh name="thigh_l.stl" file="thigh_link_mirror_v1_1.stl" scale="0.001 0.001 0.001" maxhullvert="64" />
+        <mesh name="knee_l.stl" file="calf_link_mirror_v1_1.stl" scale="0.001 0.001 0.001" maxhullvert="64" />
+        <mesh name="axis_coupler_l.stl" file="axis_coupler_R2.0_v1__1__1.stl" scale="0.001 0.001 0.001" maxhullvert="64" />
+        <mesh name="foot_l.stl" file="feet_mirror_v1_1.stl" scale="0.001 0.001 0.001" />
+    </asset>
+</mujoco>

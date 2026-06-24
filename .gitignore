@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+# Large binary assets are tracked deliberately (the demo must serve them). If you'd rather
+# use Git LFS, move these there instead of ignoring:
+#   public/policy.onnx
+#   public/mm_db.bin

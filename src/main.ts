@@ -1,0 +1,76 @@
+// Wires the full loop: input -> matcher -> obs -> policy -> physics -> render, at 50 Hz.
+// Runs once sim.ts + viewer.ts are implemented (mujoco_wasm + three.js vendored).
+
+import { loadMotionDb } from "./dataLoader";
+import { Matcher } from "./matcher";
+import { ObsBuilder, type Proprio } from "./obs";
+import { Policy } from "./policy";
+import { attachKeyboard } from "./input";
+import { createSim } from "./sim";
+import { createViewer } from "./viewer";
+
+const CONTROL_DT = 0.02; // 50 Hz
+const DECIMATION = 10;
+
+async function main() {
+  const status = document.getElementById("status")!;
+  const hud = document.getElementById("hud")!;
+  const set = (s: string) => (status.textContent = s);
+
+  set("loading motion DB…");
+  const db = await loadMotionDb(".");
+  const matcher = new Matcher(db);
+  const obs = new ObsBuilder(db.m.obs_meta);
+
+  set("loading policy…");
+  const policy = await Policy.load("./policy.onnx", obs.obsDim);
+
+  set("starting physics…");
+  const sim = await createSim("./model");
+  const viewer = createViewer(document.getElementById("app")!);
+
+  // Seed the robot on the matcher's start frame (root + joints).
+  // (root pos/quat from the matcher's current_root_pose equivalent; joints from current frame)
+  const jp0 = new Float32Array(db.m.n_joints);
+  matcher.currentJointPos(jp0);
+  // TODO: derive root pos/quat from matcher (z from body_pos_w, yaw from rootYaw) once markers
+  // are exported; for now sim.setInitialPose can default-stand then settle.
+
+  attachKeyboard(matcher);
+  set("ready — WASD / J / C");
+
+  let acc = 0, last = performance.now() / 1000;
+  const proprio: Proprio = {
+    gyro: new Float32Array(3), qpos: new Float32Array(db.m.n_joints),
+    qvel: new Float32Array(db.m.n_joints), anchorQuat: new Float32Array(4),
+  };
+
+  async function tick() {
+    const now = performance.now() / 1000;
+    acc += now - last; last = now;
+    while (acc >= CONTROL_DT) {
+      matcher.stepCommand();                 // advance reference
+      const st = sim.state();
+      proprio.gyro = st.gyro; proprio.qpos = st.qpos; proprio.qvel = st.qvel;
+      proprio.anchorQuat = st.anchorQuat;
+      const o = obs.build(matcher, proprio);  // 660-d
+      const raw = await policy.run(o);        // 12 raw actions
+      const targets = obs.applyAction(raw);   // -> MuJoCo-order targets
+      sim.setCtrl(targets);
+      sim.step(DECIMATION);
+      acc -= CONTROL_DT;
+    }
+    viewer.sync();
+    viewer.render();
+    const c = matcher.command;
+    hud.textContent = `speed ${c.speed.toFixed(2)} m/s   yaw ${(c.yaw * 180 / Math.PI).toFixed(0)}°` +
+      (matcher.skillLocked > 0 ? `   SKILL (${matcher.skillLocked})` : "");
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+main().catch((e) => {
+  document.getElementById("status")!.textContent = "error: " + e.message;
+  console.error(e);
+});
