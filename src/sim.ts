@@ -50,6 +50,21 @@ export async function createSim(modelBase: string, opts: SimOpts): Promise<Sim> 
   }));
 
   const model = mujoco.MjModel.loadFromXML("/work/atom_r2dot0.xml");
+
+  // Force the physics options the policy was trained with. Some mujoco-wasm loads don't
+  // honor the XML <option> (falling back to the Euler integrator), which destabilizes the
+  // stiff position actuators (kp 90-100) -> joints oscillate and the robot twists/falls.
+  // implicitfast is required here. (mjtIntegrator: EULER=0 RK4=1 IMPLICIT=2 IMPLICITFAST=3)
+  console.log("[sim] opt BEFORE force:", "timestep", model.opt.timestep,
+    "integrator", model.opt.integrator, "iterations", model.opt.iterations,
+    "ls_iterations", model.opt.ls_iterations);
+  model.opt.timestep = 0.002;
+  model.opt.integrator = 3;     // implicitfast
+  model.opt.iterations = 10;
+  model.opt.ls_iterations = 20;
+  console.log("[sim] opt AFTER force:", "timestep", model.opt.timestep,
+    "integrator", model.opt.integrator);
+
   const data = new mujoco.MjData(model);
 
   // --- resolve index maps by name (joints / actuators / sensor / anchor body) ---
