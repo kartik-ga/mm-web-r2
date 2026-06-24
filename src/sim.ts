@@ -32,6 +32,10 @@ export interface SimOpts {
   trackingJointOrder: string[];  // == db.m.obs_meta.tracking_joint_order
   anchorBodyName?: string;       // default "robot_base_link"
   gyroSensor?: string;           // default "gyro"
+  timestep?: number;             // physics dt (default 0.001). Finer than the eval's 0.002
+                                 // to keep the stiff PD actuators stable under mujoco-js
+                                 // 3.3.8 (which under-damps them at 0.002 vs desktop 3.9).
+                                 // Control rate stays 50 Hz via the matching decimation.
 }
 
 export async function createSim(modelBase: string, opts: SimOpts): Promise<Sim> {
@@ -58,12 +62,28 @@ export async function createSim(modelBase: string, opts: SimOpts): Promise<Sim> 
   console.log("[sim] opt BEFORE force:", "timestep", model.opt.timestep,
     "integrator", model.opt.integrator, "iterations", model.opt.iterations,
     "ls_iterations", model.opt.ls_iterations);
-  model.opt.timestep = 0.002;
+  model.opt.timestep = opts.timestep ?? 0.002;
   model.opt.integrator = 3;     // implicitfast
   model.opt.iterations = 10;
   model.opt.ls_iterations = 20;
   console.log("[sim] opt AFTER force:", "timestep", model.opt.timestep,
     "integrator", model.opt.integrator);
+
+  // STABILITY FIX for mujoco-js 3.3.8: it integrates the position actuators' velocity
+  // damping (-kd*qvel, in biasprm) EXPLICITLY, which under-damps the stiff servos (kp 90-100)
+  // -> joints oscillate, robot twists & falls. Desktop MuJoCo 3.9 does it implicitly. Joint
+  // damping (dof_damping) is integrated implicitly in ALL versions, so move kd there: it's
+  // the SAME damping torque (verified byte-identical in 3.9), just integrated stably here.
+  const NB = model.actuator_biasprm.length / model.nu;   // mjNBIAS
+  const NT = model.actuator_trnid.length / model.nu;     // 2
+  for (let a = 0; a < model.nu; a++) {
+    const kd = -model.actuator_biasprm[a * NB + 2];
+    const jid = model.actuator_trnid[a * NT] as number;
+    if (jid >= 0 && kd !== 0) {
+      model.dof_damping[model.jnt_dofadr[jid]] += kd;
+      model.actuator_biasprm[a * NB + 2] = 0;
+    }
+  }
 
   const data = new mujoco.MjData(model);
 

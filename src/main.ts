@@ -9,8 +9,11 @@ import { attachKeyboard } from "./input";
 import { createSim } from "./sim";
 import { createViewer } from "./viewer";
 
-const CONTROL_DT = 0.02; // 50 Hz
+// Matches the eval: 0.002 physics dt x10 decimation = 50 Hz control. (mujoco-js stability is
+// handled in sim.ts by moving actuator damping into joint damping, not by shrinking dt.)
+const PHYSICS_DT = 0.002;
 const DECIMATION = 10;
+const CONTROL_DT = PHYSICS_DT * DECIMATION; // 0.02 s -> 50 Hz
 
 async function main() {
   const status = document.getElementById("status")!;
@@ -26,7 +29,8 @@ async function main() {
   const policy = await Policy.load("./policy.onnx", obs.obsDim);
 
   set("starting physics…");
-  const sim = await createSim("./model", { trackingJointOrder: db.m.obs_meta.tracking_joint_order });
+  const sim = await createSim("./model", {
+    trackingJointOrder: db.m.obs_meta.tracking_joint_order, timestep: PHYSICS_DT });
   const viewer = createViewer(document.getElementById("app")!, sim);
 
   // Seed the robot on the matcher's start frame: root xy + yaw from the matcher, a nominal
