@@ -1,38 +1,102 @@
-// MuJoCo physics via mujoco_wasm. STUB / integration point.
+// MuJoCo physics via the official DeepMind WASM bindings (npm `mujoco-js`, MuJoCo 3.3.8).
+// Single self-contained mujoco_wasm.js (wasm inlined) — no separate .wasm to serve.
 //
-// mujoco_wasm is NOT a clean npm package -- vendor a build (e.g. from the community
-// github.com/zalo/mujoco_wasm release: the generated `mujoco_wasm.js` + `mujoco_wasm.wasm`)
-// into ./vendor/mujoco/ and import it here. Load the model from public/model/ via the
-// Emscripten virtual FS (write atom_r2dot0.xml + meshes_r2dot0/*.stl into MEMFS, then
-// mujoco.Model.load_from_xml).
-//
-// CONTRACT the rest of the app expects (must match eval_deployable_r2.py):
-//   - timestep 0.002, decimation 10 -> setCtrl(targets) then step(10) per 50 Hz control tick
-//   - joint order: TRACKING_JOINT_ORDER (== db.m.obs_meta.tracking_joint_order)
-//   - targets are MuJoCo-order position-actuator commands (12)
-//   - ankle PD gains already patched to TRAIN_PD_GAINS in public/model/atom_r2dot0.xml
-//
-// Implement against this interface so main.ts needs no changes when the wasm is wired.
+// Mirrors eval_deployable_r2.py's sim contract: timestep 0.002 × decimation 10 = 50 Hz;
+// position actuators (gains from atom_constants, baked into public/model/atom_r2dot0.xml);
+// gyro/qpos/qvel/anchor-quat read for the actor obs; ctrl written in actuator order.
+
+import load_mujoco from "mujoco-js";
+
+// MuJoCo object-type ids (mjtObj) — stable enum values.
+const OBJ_BODY = 1, OBJ_JOINT = 3, OBJ_ACTUATOR = 19, OBJ_SENSOR = 20;
 
 export interface SimState {
-  gyro: Float32Array;        // (3) base angular velocity, body frame
+  gyro: Float32Array;        // (3) base angular velocity, body frame (gyro sensor)
   qpos: Float32Array;        // (12) tracking joints, MuJoCo order
   qvel: Float32Array;        // (12)
   anchorQuat: Float32Array;  // (4) base body quat [w,x,y,z]
-  rootPos: Float32Array;     // (3) base world pos (for camera)
-  // plus whatever viewer.ts needs to draw bodies (xpos/xquat per geom)
+  rootPos: Float32Array;     // (3) base world pos (camera)
 }
 
 export interface Sim {
-  setCtrl(targetsMj: Float32Array): void;
+  readonly mujoco: any;
+  readonly model: any;
+  readonly data: any;
+  setCtrl(targetsMj: Float32Array): void;   // targets in tracking-joint order
   step(n: number): void;
   state(): SimState;
   setInitialPose(rootPos: Float32Array, rootQuat: Float32Array, jointPos: Float32Array): void;
 }
 
-export async function createSim(_modelBase = "./model"): Promise<Sim> {
-  throw new Error(
-    "sim.ts: mujoco_wasm not vendored yet. Drop a mujoco_wasm build into ./vendor/mujoco/ " +
-    "and implement createSim() against the Sim interface (see comments)."
-  );
+export interface SimOpts {
+  trackingJointOrder: string[];  // == db.m.obs_meta.tracking_joint_order
+  anchorBodyName?: string;       // default "robot_base_link"
+  gyroSensor?: string;           // default "gyro"
+}
+
+export async function createSim(modelBase: string, opts: SimOpts): Promise<Sim> {
+  const mujoco = await load_mujoco();
+
+  // --- write the model + meshes into Emscripten's virtual FS ---
+  try { mujoco.FS.mkdir("/work"); } catch { /* exists */ }
+  try { mujoco.FS.mkdir("/work/meshes_r2dot0"); } catch { /* exists */ }
+  const xml = await (await fetch(`${modelBase}/atom_r2dot0.xml`)).text();
+  mujoco.FS.writeFile("/work/atom_r2dot0.xml", xml);
+  // STL filenames referenced by the XML (file="...stl"); fetch + write each.
+  const files = [...new Set([...xml.matchAll(/file="([^"]+\.stl)"/gi)].map((m) => m[1]))];
+  await Promise.all(files.map(async (f) => {
+    const buf = await (await fetch(`${modelBase}/meshes_r2dot0/${f}`)).arrayBuffer();
+    mujoco.FS.writeFile(`/work/meshes_r2dot0/${f}`, new Uint8Array(buf));
+  }));
+
+  const model = mujoco.MjModel.loadFromXML("/work/atom_r2dot0.xml");
+  const data = new mujoco.MjData(model);
+
+  // --- resolve index maps by name (joints / actuators / sensor / anchor body) ---
+  const jOrder = opts.trackingJointOrder;
+  const jid = jOrder.map((n) => mujoco.mj_name2id(model, OBJ_JOINT, n));
+  const qadr = jid.map((i) => model.jnt_qposadr[i] as number);
+  const dadr = jid.map((i) => model.jnt_dofadr[i] as number);
+  const aid = jOrder.map((n) => mujoco.mj_name2id(model, OBJ_ACTUATOR, n));
+  const gyroSid = mujoco.mj_name2id(model, OBJ_SENSOR, opts.gyroSensor ?? "gyro");
+  const gyroAdr = model.sensor_adr[gyroSid] as number;
+  const anchorBid = mujoco.mj_name2id(model, OBJ_BODY, opts.anchorBodyName ?? "robot_base_link");
+  const N = jOrder.length;
+  if ([...jid, ...aid, gyroSid, anchorBid].some((i) => i < 0))
+    throw new Error("sim.ts: a joint/actuator/sensor/body name was not found in the model");
+
+  mujoco.mj_forward(model, data);
+
+  return {
+    mujoco, model, data,
+
+    setCtrl(targetsMj: Float32Array) {
+      const ctrl = data.ctrl; // live HEAP view (typed_memory_view)
+      for (let k = 0; k < N; k++) ctrl[aid[k]] = targetsMj[k];
+    },
+
+    step(n: number) {
+      for (let i = 0; i < n; i++) mujoco.mj_step(model, data);
+    },
+
+    state(): SimState {
+      const qp = data.qpos, qv = data.qvel, sd = data.sensordata, xq = data.xquat, xp = data.xpos;
+      const gyro = new Float32Array(3), qpos = new Float32Array(N), qvel = new Float32Array(N);
+      for (let i = 0; i < 3; i++) gyro[i] = sd[gyroAdr + i];
+      for (let k = 0; k < N; k++) { qpos[k] = qp[qadr[k]]; qvel[k] = qv[dadr[k]]; }
+      const anchorQuat = Float32Array.from([xq[anchorBid * 4], xq[anchorBid * 4 + 1],
+        xq[anchorBid * 4 + 2], xq[anchorBid * 4 + 3]]);
+      const rootPos = Float32Array.from([xp[anchorBid * 3], xp[anchorBid * 3 + 1], xp[anchorBid * 3 + 2]]);
+      return { gyro, qpos, qvel, anchorQuat, rootPos };
+    },
+
+    setInitialPose(rootPos: Float32Array, rootQuat: Float32Array, jointPos: Float32Array) {
+      const qp = data.qpos, qv = data.qvel;
+      qp[0] = rootPos[0]; qp[1] = rootPos[1]; qp[2] = rootPos[2];
+      qp[3] = rootQuat[0]; qp[4] = rootQuat[1]; qp[5] = rootQuat[2]; qp[6] = rootQuat[3];
+      for (let k = 0; k < N; k++) qp[qadr[k]] = jointPos[k];
+      for (let i = 0; i < model.nv; i++) qv[i] = 0;
+      mujoco.mj_forward(model, data);
+    },
+  };
 }

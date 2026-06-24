@@ -26,15 +26,18 @@ async function main() {
   const policy = await Policy.load("./policy.onnx", obs.obsDim);
 
   set("starting physics…");
-  const sim = await createSim("./model");
-  const viewer = createViewer(document.getElementById("app")!);
+  const sim = await createSim("./model", { trackingJointOrder: db.m.obs_meta.tracking_joint_order });
+  const viewer = createViewer(document.getElementById("app")!, sim);
 
-  // Seed the robot on the matcher's start frame (root + joints).
-  // (root pos/quat from the matcher's current_root_pose equivalent; joints from current frame)
+  // Seed the robot on the matcher's start frame: root xy + yaw from the matcher, a nominal
+  // stand height, and the current reference joints.
   const jp0 = new Float32Array(db.m.n_joints);
   matcher.currentJointPos(jp0);
-  // TODO: derive root pos/quat from matcher (z from body_pos_w, yaw from rootYaw) once markers
-  // are exported; for now sim.setInitialPose can default-stand then settle.
+  const h = matcher.rootYaw * 0.5;
+  sim.setInitialPose(
+    Float32Array.from([matcher.rootPos[0], matcher.rootPos[1], 0.85]),
+    Float32Array.from([Math.cos(h), 0, 0, Math.sin(h)]), // wxyz yaw-only
+    jp0);
 
   attachKeyboard(matcher);
   set("ready — WASD / J / C");
@@ -47,7 +50,7 @@ async function main() {
 
   async function tick() {
     const now = performance.now() / 1000;
-    acc += now - last; last = now;
+    acc = Math.min(acc + (now - last), 5 * CONTROL_DT); last = now; // cap catch-up (no spiral)
     while (acc >= CONTROL_DT) {
       matcher.stepCommand();                 // advance reference
       const st = sim.state();
