@@ -30,7 +30,8 @@ async function main() {
 
   set("starting physics…");
   const sim = await createSim("./model", {
-    trackingJointOrder: db.m.obs_meta.tracking_joint_order, timestep: PHYSICS_DT });
+    trackingJointOrder: db.m.obs_meta.tracking_joint_order, timestep: PHYSICS_DT,
+    frictionRange: [0.5, 1.5], pushMagnitude: 8 });
   const viewer = createViewer(document.getElementById("app")!, sim);
 
   // Seed the robot on the matcher's start frame: root xy + yaw from the matcher, a nominal
@@ -41,7 +42,13 @@ async function main() {
   sim.setInitialPose(rp.pos, rp.quat, jp0);
 
   attachKeyboard(matcher);
-  set("ready — WASD / J / C");
+  // R: re-roll ground friction (domain randomization). P: random impulsive push.
+  window.addEventListener("keydown", (e) => {
+    const k = e.key.toLowerCase();
+    if (k === "r") console.log(`[dr] friction x${sim.randomizeFriction().toFixed(2)}`);
+    else if (k === "p") { const j = sim.applyRandomPush(); console.log(`[dr] push`, [...j].map((v) => v.toFixed(1))); }
+  });
+  set("ready — WASD / J / C   ·   R friction · P push");
 
   let acc = 0, last = performance.now() / 1000, dbg = 0;
   const proprio: Proprio = {
@@ -81,6 +88,8 @@ async function main() {
     viewer.render();
     const c = matcher.command;
     hud.textContent = `speed ${c.speed.toFixed(2)} m/s   yaw ${(c.yaw * 180 / Math.PI).toFixed(0)}°` +
+      `   clip ${matcher.currentClipName}` +
+      `   µ×${sim.frictionScale.toFixed(2)}` +
       (matcher.skillLocked > 0 ? `   SKILL (${matcher.skillLocked})` : "");
     requestAnimationFrame(tick);
   }

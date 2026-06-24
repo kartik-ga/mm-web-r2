@@ -57,6 +57,9 @@ export class Matcher {
 
   get command(): KeyboardCommand { return this.cmd; }
 
+  /** Name of the motion clip currently being tracked. */
+  get currentClipName(): string { return this.db.m.clip_names[this.animRange]; }
+
   private clipOf(frame: number): number {
     const s = this.db.m.clip_starts;
     let lo = 0, hi = s.length - 1, ans = 0;

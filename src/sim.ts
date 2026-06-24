@@ -26,6 +26,14 @@ export interface Sim {
   step(n: number): void;
   state(): SimState;
   setInitialPose(rootPos: Float32Array, rootQuat: Float32Array, jointPos: Float32Array): void;
+  /** Re-sample ground/foot slide friction (domain randomization). Returns the multiplier
+   *  applied to the nominal slide friction. No-op range collapses to 1.0. */
+  randomizeFriction(): number;
+  /** The friction multiplier currently in effect (1.0 = nominal). */
+  readonly frictionScale: number;
+  /** Apply an impulsive shove to the base: a random horizontal direction at the given
+   *  magnitude (N·s). Returns the [x,y,z] impulse applied. */
+  applyRandomPush(magnitude?: number): Float32Array;
 }
 
 export interface SimOpts {
@@ -36,6 +44,10 @@ export interface SimOpts {
                                  // to keep the stiff PD actuators stable under mujoco-js
                                  // 3.3.8 (which under-damps them at 0.002 vs desktop 3.9).
                                  // Control rate stays 50 Hz via the matching decimation.
+  frictionRange?: [number, number]; // [lo,hi] multiplier on nominal slide friction, sampled
+                                 // uniformly at load and on randomizeFriction(). Default [1,1]
+                                 // (off). e.g. [0.5, 1.5] for slippery↔grippy ground DR.
+  pushMagnitude?: number;        // default impulse (N·s) for applyRandomPush(). Default 8.
 }
 
 export async function createSim(modelBase: string, opts: SimOpts): Promise<Sim> {
@@ -110,14 +122,49 @@ export async function createSim(modelBase: string, opts: SimOpts): Promise<Sim> 
   console.log("[sim] act0 gainprm", model.actuator_gainprm[0], "biasprm",
     model.actuator_biasprm[1], model.actuator_biasprm[2], "| body_mass nbody", model.nbody);
 
+  // --- domain randomization: snapshot nominal slide friction so re-rolls are relative to
+  // the model value, not compounding. friction is [slide, spin, roll] per geom; we only
+  // touch slide (index 0), the component that governs foot-on-floor sliding.
+  const ng = model.ngeom as number;
+  const nominalSlide = new Float64Array(ng);
+  for (let g = 0; g < ng; g++) nominalSlide[g] = model.geom_friction[g * 3];
+  const [fLo, fHi] = opts.frictionRange ?? [1, 1];
+  const pushMag = opts.pushMagnitude ?? 8;
+  // Total robot mass for converting an impulse (N·s) into a base velocity kick (Δv = J/m).
+  const robotMass = (model.body_subtreemass?.[anchorBid] as number) ?? 1;
+  let frictionScale = 1;
+
+  const applyFriction = (scale: number) => {
+    frictionScale = scale;
+    for (let g = 0; g < ng; g++) model.geom_friction[g * 3] = nominalSlide[g] * scale;
+  };
+  if (fLo !== 1 || fHi !== 1) applyFriction(fLo + Math.random() * (fHi - fLo));
+
   mujoco.mj_forward(model, data);
 
   return {
     mujoco, model, data,
+    get frictionScale() { return frictionScale; },
 
     setCtrl(targetsMj: Float32Array) {
       const ctrl = data.ctrl; // live HEAP view (typed_memory_view)
       for (let k = 0; k < N; k++) ctrl[aid[k]] = targetsMj[k];
+    },
+
+    randomizeFriction() {
+      applyFriction(fLo + Math.random() * (fHi - fLo));
+      return frictionScale;
+    },
+
+    applyRandomPush(magnitude = pushMag) {
+      // Impulsive shove: kick the base's world-frame linear velocity in a random horizontal
+      // direction. qvel[0..2] are the free-joint linear dofs (world frame); Δv = J / m.
+      const theta = Math.random() * 2 * Math.PI;
+      const dv = magnitude / robotMass;
+      const imp = Float32Array.from([Math.cos(theta) * magnitude, Math.sin(theta) * magnitude, 0]);
+      data.qvel[0] += Math.cos(theta) * dv;
+      data.qvel[1] += Math.sin(theta) * dv;
+      return imp;
     },
 
     step(n: number) {

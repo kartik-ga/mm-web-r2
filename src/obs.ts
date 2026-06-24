@@ -113,7 +113,11 @@ export class ObsBuilder {
     const targetMj = new Float32Array(N);
     for (let a = 0; a < N; a++) {
       const t = m.default_isaac[a] + m.action_scale_isaac[a] * rawIsaac[a]; // isaac order
-      targetMj[m.isaac_to_mj[a]] = t;
+      // NOTE: obs_meta's two index maps are named opposite to their contents — the field
+      // `mj_to_isaac` actually holds isaac->mj (the mj slot for each isaac index), which is
+      // exactly what we need to scatter isaac-order targets into MuJoCo actuator order.
+      // (build() relies on the same array for the same reason; parity never exercised this.)
+      targetMj[m.mj_to_isaac[a]] = t;
     }
     return targetMj;
   }
