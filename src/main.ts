@@ -35,22 +35,35 @@ async function main() {
   const viewer = createViewer(document.getElementById("app")!, sim);
 
   // Seed the robot on the matcher's start frame: root xy + yaw from the matcher, a nominal
-  // stand height, and the current reference joints.
+  // stand height, and the current reference joints. Reused by the reset key (Enter).
   const jp0 = new Float32Array(db.m.n_joints);
-  matcher.currentJointPos(jp0);
-  const rp = matcher.currentRootPose();
-  sim.setInitialPose(rp.pos, rp.quat, jp0);
+  const respawn = () => {
+    matcher.reset();    // restore spawn frame / pose / zero command
+    obs.reset();        // clear the policy's observation history
+    matcher.currentJointPos(jp0);
+    const rp = matcher.currentRootPose();
+    sim.setInitialPose(rp.pos, rp.quat, jp0);  // zeroes qvel too
+  };
+  respawn();
 
   attachKeyboard(matcher);
-  // R: re-roll ground friction (domain randomization). P: random impulsive push.
+  // R: re-roll ground friction (DR). P: random push. Enter: respawn at start pose.
+  let lastPushMag = 0, pushShownUntil = 0; // HUD readout of the most recent push
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
     if (k === "r") console.log(`[dr] friction x${sim.randomizeFriction().toFixed(2)}`);
-    else if (k === "p") { const j = sim.applyRandomPush(); console.log(`[dr] push`, [...j].map((v) => v.toFixed(1))); }
+    else if (k === "enter") { respawn(); console.log("[reset] respawned at start pose"); }
+    else if (k === "p") {
+      const mag = 10 + Math.random() * 15;   // random impulse in [10, 25] N·s
+      const j = sim.applyRandomPush(mag);
+      lastPushMag = mag; pushShownUntil = performance.now() / 1000 + 2.5; // show ~2.5 s
+      console.log(`[dr] push ${mag.toFixed(1)} N·s`, [...j].map((v) => v.toFixed(1)));
+    }
   });
-  set("ready — WASD / J / C   ·   R friction · P push");
+  set("ready — WASD / J / C   ·   R friction · P push · Enter reset");
 
   let acc = 0, last = performance.now() / 1000, dbg = 0;
+  let fps = 0, fpsAccum = 0, fpsFrames = 0; // smoothed FPS for the HUD
   const proprio: Proprio = {
     gyro: new Float32Array(3), qpos: new Float32Array(db.m.n_joints),
     qvel: new Float32Array(db.m.n_joints), anchorQuat: new Float32Array(4),
@@ -58,7 +71,11 @@ async function main() {
 
   async function tick() {
     const now = performance.now() / 1000;
-    acc = Math.min(acc + (now - last), 5 * CONTROL_DT); last = now; // cap catch-up (no spiral)
+    const dt = now - last;
+    acc = Math.min(acc + dt, 5 * CONTROL_DT); last = now; // cap catch-up (no spiral)
+    // smoothed FPS, refreshed ~4×/s
+    fpsAccum += dt; fpsFrames++;
+    if (fpsAccum >= 0.25) { fps = fpsFrames / fpsAccum; fpsAccum = 0; fpsFrames = 0; }
     while (acc >= CONTROL_DT) {
       matcher.stepCommand();                 // advance reference
       const st = sim.state();
@@ -87,10 +104,11 @@ async function main() {
     viewer.sync();
     viewer.render();
     const c = matcher.command;
-    hud.textContent = `speed ${c.speed.toFixed(2)} m/s   yaw ${(c.yaw * 180 / Math.PI).toFixed(0)}°` +
+    hud.textContent = `${fps.toFixed(0)} fps   speed ${c.speed.toFixed(2)} m/s   yaw ${(c.yaw * 180 / Math.PI).toFixed(0)}°` +
       `   clip ${matcher.currentClipName}` +
       `   µ×${sim.frictionScale.toFixed(2)}` +
-      (matcher.skillLocked > 0 ? `   SKILL (${matcher.skillLocked})` : "");
+      (matcher.skillLocked > 0 ? `   SKILL (${matcher.skillLocked})` : "") +
+      (now < pushShownUntil ? `   PUSH ${lastPushMag.toFixed(1)} N·s` : "");
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);

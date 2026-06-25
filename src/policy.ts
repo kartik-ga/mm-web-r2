@@ -6,8 +6,10 @@ export class Policy {
                       private outName: string, private dim: number) {}
 
   static async load(url: string, obsDim: number): Promise<Policy> {
+    // Prefer WebGPU (the 9M-param MLP runs far faster on the GPU); fall back to wasm on
+    // browsers without WebGPU. ORT silently uses the first provider it can initialize.
     const session = await ort.InferenceSession.create(url, {
-      executionProviders: ["wasm"], graphOptimizationLevel: "all",
+      executionProviders: ["webgpu", "wasm"], graphOptimizationLevel: "all",
     });
     return new Policy(session, session.inputNames[0], session.outputNames[0], obsDim);
   }
