@@ -26,7 +26,9 @@ export function createViewer(container: HTMLElement, sim: Sim): Viewer {
   camera.position.set(2.2, 1.6, 2.2);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(window.devicePixelRatio);
+  // Cap pixel ratio: on HiDPI/retina screens the native ratio (2–3×) quadruples shading +
+  // shadow cost for little visible gain. 1.5 keeps it crisp without tanking FPS.
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.shadowMap.enabled = true;
   container.appendChild(renderer.domElement);
@@ -41,13 +43,18 @@ export function createViewer(container: HTMLElement, sim: Sim): Viewer {
   sun.shadow.mapSize.set(2048, 2048);
   scene.add(sun);
 
-  // Ground (three world, y-up) — independent of the model's plane geom.
+  // Ground (three world, y-up) — independent of the model's plane geom. The MuJoCo plane is
+  // already infinite for physics; here we make the *visuals* feel endless by recentring a
+  // large patch + grid under the robot each frame (grid snapped to its 1-unit cells so the
+  // lines appear stationary rather than sliding). See sync().
+  const GROUND_SIZE = 400, GRID_CELLS = 200; // grid spans 200 units at 1 unit/cell
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(50, 50),
+    new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE),
     new THREE.MeshStandardMaterial({ color: 0x20242b, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
   scene.add(ground);
-  scene.add(new THREE.GridHelper(50, 50, 0x335577, 0x223344));
+  const grid = new THREE.GridHelper(GRID_CELLS, GRID_CELLS, 0x335577, 0x223344);
+  scene.add(grid);
 
   // Robot under a -90°X group (MuJoCo z-up -> three y-up).
   const root = new THREE.Group();
@@ -113,6 +120,12 @@ export function createViewer(container: HTMLElement, sim: Sim): Viewer {
       }
       // follow camera: keep orbit target near the robot root (body 1), smoothed
       tmp.set(xp[3], xp[4], xp[5]).applyEuler(root.rotation); // into three world
+      // endless floor: recentre ground under the robot; snap grid to integer cells so the
+      // lines look fixed in the world instead of sliding with the robot.
+      ground.position.set(tmp.x, 0, tmp.z);
+      // lift the grid 2 mm above the ground so the two coplanar surfaces don't z-fight
+      // (the flicker that looks like jitter), and snap to whole cells so lines stay put.
+      grid.position.set(Math.round(tmp.x), 0.002, Math.round(tmp.z));
       followTarget.lerp(tmp, 0.1);
       const delta = tmp.clone().sub(controls.target);
       controls.target.copy(followTarget);
